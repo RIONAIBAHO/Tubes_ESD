@@ -12,6 +12,10 @@
         @if ($owner)
             <button type="button" class="btn-primary" data-open="modal-tambah"><x-icon name="plus" :size="16" /> Tambah Produk</button>
         @endif
+        @if ($owner || auth()->user()->isSupervisor())
+            <button type="button" class="btn btn-lg" data-open="modal-mutasi"><x-icon name="truck" :size="15" /> Mutasi Cabang</button>
+            <button type="button" class="btn btn-lg" data-open="modal-opname"><x-icon name="shield" :size="15" /> Stock Opname</button>
+        @endif
         <button type="button" class="btn btn-lg" data-open="modal-terima"><x-icon name="download" :size="15" /> Penerimaan Stok</button>
     </div>
 </div>
@@ -154,4 +158,32 @@
 </x-modal>
 
 @include('partials.modal-terima', ['cabangForm' => $owner ? $cabangSemua : $cabangList, 'suppliers' => $suppliers, 'semuaProduk' => $semuaProduk, 'ukuranList' => $ukuranList])
+
+@if ($owner || auth()->user()->isSupervisor())
+<x-modal id="modal-mutasi" judul="Mutasi Stok Antar Cabang" lead="Pembuatan surat jalan digital. Stok tujuan bertambah setelah cabang tujuan mengonfirmasi penerimaan." ukuran="narrow">
+    <form method="POST" action="{{ route('audit.mutasi.store') }}">
+        @csrf <input type="hidden" name="_modal" value="modal-mutasi">
+        <div class="form-grid">
+            <div class="f"><label for="m-prod">Produk</label><select id="m-prod" name="id_produk" required>@foreach ($semuaProduk as $sp)<option value="{{ $sp->id_produk }}">{{ $sp->nama_produk }} ({{ $sp->kode_produk }})</option>@endforeach</select></div>
+            <div class="f"><label for="m-uk">Ukuran</label><select id="m-uk" name="ukuran" required>@foreach ($ukuranList as $u)<option>{{ $u }}</option>@endforeach</select></div>
+            <div class="f"><label for="m-asal">Cabang asal</label><select id="m-asal" name="id_cabang_asal" required @if (! $owner) style="pointer-events:none" @endif>@foreach ($cabangList as $c)<option value="{{ $c->id_cabang }}" @selected(auth()->user()->id_cabang === $c->id_cabang)>{{ $c->nama_cabang }}</option>@endforeach</select></div>
+            <div class="f"><label for="m-tujuan">Cabang tujuan</label><select id="m-tujuan" name="id_cabang_tujuan" required>@foreach ($cabangList as $c)<option value="{{ $c->id_cabang }}">{{ $c->nama_cabang }}</option>@endforeach</select></div>
+            <div class="f"><label for="m-qty">Jumlah (pcs)</label><input id="m-qty" type="number" min="1" name="qty" value="1" required></div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-lg" data-close>Batal</button><button type="submit" class="btn-save">Buat Surat Jalan</button></div>
+    </form>
+</x-modal>
+
+<x-modal id="modal-opname" judul="Ajukan Stock Opname" lead="Penyesuaian stok fisik akan berlaku setelah disetujui oleh Owner." ukuran="narrow">
+    <form method="POST" action="{{ route('audit.opname.store') }}">
+        @csrf <input type="hidden" name="_modal" value="modal-opname">
+        <div class="form-grid">
+            <div class="f"><label for="o-stok">Item stok (Produk · Cabang · Ukuran)</label><select id="o-stok" name="id_stok" required>@foreach ($stokOpnameList as $so)<option value="{{ $so->id_stok }}">{{ $so->produk->nama_produk }} · {{ $so->cabang->nama_cabang }} ({{ $so->ukuran }}: {{ $so->jumlah_stok }} pcs)</option>@endforeach</select></div>
+            <div class="f"><label for="o-fisik">Stok fisik aktual (pcs)</label><input id="o-fisik" type="number" min="0" name="stok_fisik" required></div>
+            <div class="f"><label for="o-alasan">Alasan selisih</label><input id="o-alasan" name="alasan" required placeholder="Mis. Hasil hitung ulang rak"></div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-lg" data-close>Batal</button><button type="submit" class="btn-save">Ajukan Opname</button></div>
+    </form>
+</x-modal>
+@endif
 @endpush

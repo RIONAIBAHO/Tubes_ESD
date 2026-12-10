@@ -13,13 +13,16 @@
 @php
     $user = auth()->user();
     $menu = [
-        ['beranda', 'Beranda', 'home', 'beranda', false],
-        ['stok.index', 'Manajemen Stok', 'package', 'stok.*', false],
-        ['penjualan.index', 'Penjualan', 'receipt', 'penjualan.*', false],
-        ['keuangan.index', 'Keuangan', 'wallet', 'keuangan.*', true],
-        ['peringatan.index', 'Peringatan Stok', 'alert', 'peringatan.*', false],
-        ['analisis.index', 'Analisis Terlaris', 'trending-up', 'analisis.*', true],
-        ['laporan.index', 'Laporan', 'file', 'laporan.*', true],
+        ['beranda', 'Beranda', 'home', 'beranda', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang']],
+        ['stok.index', 'Manajemen Stok', 'package', 'stok.*', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang']],
+        ['penjualan.index', 'Penjualan', 'receipt', 'penjualan.*', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang']],
+        ['crm.index', 'Pelanggan (CRM)', 'users', 'crm.*', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang']],
+        ['hrm.index', 'SDM & Presensi', 'user-check', 'hrm.*', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang']],
+        ['keuangan.index', 'Keuangan', 'wallet', 'keuangan.*', ['Owner']],
+        ['peringatan.index', 'Peringatan Stok', 'alert', 'peringatan.*', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang']],
+        ['analisis.index', 'Analisis Terlaris', 'trending-up', 'analisis.*', ['Owner']],
+        ['audit.index', 'Persetujuan & Audit', 'shield', 'audit.*', ['Owner', 'Supervisor_Cabang']],
+        ['laporan.index', 'Laporan', 'file', 'laporan.*', ['Owner']],
     ];
 @endphp
 <div class="app">
@@ -29,8 +32,8 @@
             <span><span class="brand-name" style="display:block">Bels Fashion</span><span class="brand-sub" style="display:block">Distro Kids</span></span>
         </a>
         <nav class="nav" aria-label="Menu utama">
-            @foreach ($menu as [$rute, $label, $ikon, $pola, $khususOwner])
-                @continue($khususOwner && ! $user->isOwner())
+            @foreach ($menu as [$rute, $label, $ikon, $pola, $peranDiizinkan])
+                @continue(! in_array($user->role, $peranDiizinkan, true))
                 <a href="{{ route($rute) }}" class="{{ request()->routeIs($pola) ? 'active' : '' }}" @if (request()->routeIs($pola)) aria-current="page" @endif>
                     <x-icon :name="$ikon" :size="18" />
                     {{ $label }}

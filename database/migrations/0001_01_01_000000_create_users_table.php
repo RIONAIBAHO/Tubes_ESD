@@ -29,7 +29,7 @@ return new class extends Migration
             $table->string('nama_lengkap', 100);
             $table->string('username', 50)->unique();
             $table->string('password', 255);
-            $table->enum('role', ['Owner', 'Admin_Cabang'])->default('Admin_Cabang');
+            $table->enum('role', ['Owner', 'Supervisor_Cabang', 'Admin_Cabang'])->default('Admin_Cabang');
             $table->rememberToken();
             $table->timestamps();
         });

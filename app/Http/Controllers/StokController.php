@@ -91,6 +91,10 @@ class StokController extends Controller
             'jumlahMenipis' => $baris->whereIn('status', ['Menipis', 'Habis'])->count(),
             'suppliers' => Supplier::orderBy('nama_supplier')->get(),
             'semuaProduk' => Produk::orderBy('nama_produk')->get(['id_produk', 'nama_produk', 'kode_produk']),
+            'stokOpnameList' => StokProduk::with(['produk', 'cabang'])
+                ->when(! $user->isOwner(), fn ($q) => $q->where('id_cabang', $user->id_cabang))
+                ->orderBy('id_produk')
+                ->get(),
         ]);
     }
 

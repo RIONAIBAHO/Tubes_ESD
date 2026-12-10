@@ -45,9 +45,10 @@ class KeuanganController extends Controller
         ]);
     }
 
-    /** PRD proses 4.0: validasi nominal > 0 -> klasifikasi arus & kategori -> simpan. */
+    /** PRD proses 4.0 & 5.1 SoD: Owner full access; Admin Cabang hanya boleh input biaya operasional harian. */
     public function store(Request $request)
     {
+        $user = $request->user();
         $data = $request->validate([
             'tgl_catat' => ['required', 'date'],
             'jenis_arus' => ['required', Rule::in(['Masuk', 'Keluar'])],
@@ -63,10 +64,19 @@ class KeuanganController extends Controller
             'exists' => ':attribute tidak valid.',
         ], $this->atribut() + ['tgl_catat' => 'Tanggal']);
 
+        if (! $user->isOwner()) {
+            if ($data['jenis_arus'] !== 'Keluar' || $data['kategori_kas'] !== 'Operasional') {
+                abort(403, 'Admin Cabang hanya diizinkan mencatat biaya operasional harian.');
+            }
+            $data['id_cabang'] = $user->id_cabang;
+            $data['status'] = 'Menunggu';
+        } else {
+            $data['status'] = 'Tercatat';
+        }
+
         if ($data['kategori_kas'] !== 'Operasional') {
             $data['sub_kategori'] = null;
         }
-        $data['status'] = 'Tercatat';
         KeuanganOperasional::create($data);
 
         return $this->sukses(($data['jenis_arus'] === 'Masuk' ? 'Pemasukan ' : 'Pengeluaran ').Fmt::rupiah($data['nominal']).' berhasil dicatat.');

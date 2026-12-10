@@ -10,12 +10,21 @@ class User extends Authenticatable
     protected $table = 'users';
     protected $primaryKey = 'id_user';
 
-    protected $fillable = ['id_cabang', 'nama_lengkap', 'username', 'password', 'role'];
-    protected $hidden = ['password', 'remember_token'];
+    protected $fillable = [
+        'id_cabang', 'nama_lengkap', 'username', 'password', 'role',
+        'pin_otorisasi', 'gaji_pokok', 'no_rekening_gaji', 'alamat_domisili',
+    ];
+    protected $hidden = ['password', 'remember_token', 'pin_otorisasi', 'no_rekening_gaji', 'alamat_domisili', 'gaji_pokok'];
 
     protected function casts(): array
     {
-        return ['password' => 'hashed'];
+        return [
+            'password' => 'hashed',
+            'pin_otorisasi' => 'hashed',
+            'gaji_pokok' => 'float',
+            'no_rekening_gaji' => 'encrypted',
+            'alamat_domisili' => 'encrypted',
+        ];
     }
 
     public function cabang(): BelongsTo
@@ -26,6 +35,16 @@ class User extends Authenticatable
     public function isOwner(): bool
     {
         return $this->role === 'Owner';
+    }
+
+    public function isSupervisor(): bool
+    {
+        return $this->role === 'Supervisor_Cabang';
+    }
+
+    public function isAdminCabang(): bool
+    {
+        return $this->role === 'Admin_Cabang';
     }
 
     public function inisial(): string
@@ -41,6 +60,11 @@ class User extends Authenticatable
 
     public function labelPeran(): string
     {
-        return $this->isOwner() ? 'Pemilik Usaha' : 'Admin · '.($this->cabang->nama_cabang ?? 'Cabang');
+        if ($this->isOwner()) {
+            return 'Pemilik Usaha';
+        }
+        $cabang = $this->cabang->nama_cabang ?? 'Cabang';
+
+        return $this->isSupervisor() ? 'Supervisor · '.$cabang : 'Admin · '.$cabang;
     }
 }

@@ -38,16 +38,21 @@ class DatabaseSeeder extends Seeder
             }
 
             $sandi = Hash::make('password');
+            $pin = Hash::make('123456');
             $users = [
-                [1, null, 'Ibu Wulan', 'owner', 'Owner'],
-                [2, 2, 'Kasir Medan Kota', 'kasir.medankota', 'Admin_Cabang'],
-                [3, 3, 'Kasir Setia Budi', 'kasir.setiabudi', 'Admin_Cabang'],
-                [4, 4, 'Kasir Marelan', 'kasir.marelan', 'Admin_Cabang'],
+                [1, null, 'Ibu Wulan', 'owner', 'Owner', 0, $pin],
+                [2, 2, 'Kasir Medan Kota', 'kasir.medankota', 'Admin_Cabang', 2_500_000, null],
+                [3, 3, 'Kasir Setia Budi', 'kasir.setiabudi', 'Admin_Cabang', 2_500_000, null],
+                [4, 4, 'Kasir Marelan', 'kasir.marelan', 'Admin_Cabang', 2_500_000, null],
+                [5, 2, 'Supervisor Medan Kota', 'spv.medankota', 'Supervisor_Cabang', 3_500_000, $pin],
+                [6, 3, 'Supervisor Setia Budi', 'spv.setiabudi', 'Supervisor_Cabang', 3_500_000, $pin],
+                [7, 4, 'Supervisor Marelan', 'spv.marelan', 'Supervisor_Cabang', 3_500_000, $pin],
             ];
-            foreach ($users as [$id, $cab, $nama, $uname, $role]) {
+            foreach ($users as [$id, $cab, $nama, $uname, $role, $gaji, $pinHash]) {
                 DB::table('users')->insert([
                     'id_user' => $id, 'id_cabang' => $cab, 'nama_lengkap' => $nama, 'username' => $uname,
-                    'password' => $sandi, 'role' => $role, 'created_at' => $ts, 'updated_at' => $ts,
+                    'password' => $sandi, 'role' => $role, 'pin_otorisasi' => $pinHash, 'gaji_pokok' => $gaji,
+                    'created_at' => $ts, 'updated_at' => $ts,
                 ]);
             }
 
@@ -248,6 +253,39 @@ class DatabaseSeeder extends Seeder
                     'created_at' => $dibuat->toDateTimeString(), 'updated_at' => $dibuat->toDateTimeString(),
                 ]);
             }
+
+            // ---------------------------------------------------------------- CRM: pelanggan & promo
+            DB::table('pelanggan')->insert([
+                [
+                    'id_pelanggan' => 1, 'nama_pelanggan' => 'Siti Rahmawati', 'no_wa' => '+6281370001111',
+                    'tipe_pembeli' => 'Ritel', 'kanal_asal' => 'Offline', 'username_marketplace' => null,
+                    'total_poin' => 120, 'created_at' => $ts, 'updated_at' => $ts,
+                ],
+                [
+                    'id_pelanggan' => 2, 'nama_pelanggan' => 'Toko Bunda Ceria', 'no_wa' => '+6281260002222',
+                    'tipe_pembeli' => 'Reseller', 'kanal_asal' => 'Shopee', 'username_marketplace' => 'bundaceria_kids',
+                    'total_poin' => 450, 'created_at' => $ts, 'updated_at' => $ts,
+                ],
+            ]);
+
+            DB::table('promo')->insert([
+                'id_promo' => 1, 'kode_promo' => 'KIDS10', 'nama_promo' => 'Promo Akhir Tahun 10%',
+                'diskon_persen' => 10, 'tgl_mulai' => $today->copy()->subDays(7)->toDateString(),
+                'tgl_selesai' => $today->copy()->addDays(30)->toDateString(), 'aktif' => true,
+                'created_at' => $ts, 'updated_at' => $ts,
+            ]);
+
+            // ---------------------------------------------------------------- HRM: presensi & cuti/lembur
+            DB::table('presensi_karyawan')->insert([
+                'id_user' => 2, 'id_cabang' => 2, 'tanggal' => $today->toDateString(),
+                'jam_masuk' => '08:55:00', 'jam_pulang' => null, 'status_hadir' => 'Hadir',
+                'ip_cabang' => '127.0.0.1', 'created_at' => $ts, 'updated_at' => $ts,
+            ]);
+            DB::table('pengajuan_cuti_lembur')->insert([
+                'id_user' => 3, 'jenis' => 'Lembur', 'tgl_mulai' => $today->toDateString(),
+                'durasi' => 2, 'alasan' => 'Stock opname akhir pekan', 'status_approval' => 'Menunggu',
+                'created_at' => $ts, 'updated_at' => $ts,
+            ]);
         });
     }
 }

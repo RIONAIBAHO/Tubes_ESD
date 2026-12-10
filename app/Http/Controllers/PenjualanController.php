@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pelanggan;
+use App\Models\Promo;
 use App\Models\StokProduk;
 use App\Models\TransaksiPenjualan;
 use App\Services\Analitik;
@@ -45,6 +47,8 @@ class PenjualanController extends Controller
             'semua' => $semua,
             'katalog' => $this->katalog($request),
             'kanal' => TransaksiPenjualan::KANAL,
+            'pelangganList' => Pelanggan::orderBy('nama_pelanggan')->get(['id_pelanggan', 'nama_pelanggan', 'no_wa', 'tipe_pembeli']),
+            'promoList' => Promo::where('aktif', true)->orderBy('kode_promo')->get(),
         ]);
     }
 
@@ -79,6 +83,11 @@ class PenjualanController extends Controller
             'jumlah' => ['required', 'integer', 'min:1'],
             'id_cabang' => ['required', 'exists:cabang,id_cabang'],
             'kanal_penjualan' => ['required', Rule::in(array_keys(TransaksiPenjualan::KANAL))],
+            'id_pelanggan' => ['nullable', 'exists:pelanggan,id_pelanggan'],
+            'kode_promo' => ['nullable', 'string', 'max:30'],
+            'diskon_persen' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'pin_otorisasi' => ['nullable', 'string', 'max:20'],
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
         ], [
             'required' => ':attribute wajib diisi.',
             'integer' => ':attribute harus berupa bilangan bulat.',
@@ -105,5 +114,17 @@ class PenjualanController extends Controller
         $layanan->tandaiLunas($transaksi);
 
         return $this->sukses("{$transaksi->no_transaksi} ditandai lunas dan dicatat ke keuangan.");
+    }
+
+    public function ajukanReturVoid(Request $request, TransaksiPenjualan $transaksi, PenjualanService $layanan)
+    {
+        $data = $request->validate([
+            'jenis' => ['required', Rule::in(['Void', 'Retur'])],
+            'alasan' => ['required', 'string', 'max:255'],
+        ]);
+
+        $layanan->ajukanReturVoid($request->user(), $transaksi, $data['jenis'], $data['alasan']);
+
+        return $this->sukses("Pengajuan {$data['jenis']} untuk {$transaksi->no_transaksi} dikirim ke Supervisor/Owner.");
     }
 }

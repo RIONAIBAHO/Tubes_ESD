@@ -44,7 +44,7 @@
     </div>
     <div class="table-wrap">
         <table class="tbl">
-            <thead><tr><th scope="col">No. Transaksi</th><th scope="col">Produk</th><th scope="col">Cabang</th><th scope="col">Kanal</th><th scope="col">Jumlah</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Waktu</th></tr></thead>
+            <thead><tr><th scope="col">No. Transaksi</th><th scope="col">Produk</th><th scope="col">Cabang</th><th scope="col">Kanal</th><th scope="col">Jumlah</th><th scope="col">Total</th><th scope="col">Status</th><th scope="col">Waktu</th><th scope="col">Aksi</th></tr></thead>
             <tbody>
             @forelse ($transaksi as $t)
                 @php $d = $t->detail->first(); $p = $d?->stok->produk; $qty = $t->detail->sum('qty'); @endphp
@@ -54,7 +54,7 @@
                     <td>{{ $t->cabang->nama_cabang }}</td>
                     <td>{{ $t->labelKanal() }}</td>
                     <td class="num">{{ $qty }} pcs</td>
-                    <td class="strong num">{{ $F::rupiah($t->total_omset) }}</td>
+                    <td class="strong num">{{ $F::rupiah($t->total_omset) }}@if ($t->diskon_persen > 0)<div class="sku">Diskon {{ $t->diskon_persen }}%</div>@endif</td>
                     <td>
                         @if ($t->status === 'Lunas')<span class="badge green">Lunas</span>
                         @else
@@ -64,9 +64,13 @@
                         @endif
                     </td>
                     <td class="num">{{ $semua ? $F::tanggalJam($t->tgl_transaksi) : $F::jam($t->tgl_transaksi) }}</td>
+                    <td>
+                        @php $returModal = json_encode(['action' => route('penjualan.retur', $t)], JSON_HEX_APOS | JSON_HEX_QUOT); @endphp
+                        <button type="button" class="btn" style="height:26px;padding:0 8px;font-size:10px" data-open="modal-retur" data-modal="{{ $returModal }}">Retur/Void</button>
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="8" style="text-align:center;padding:36px;color:var(--muted)">Belum ada transaksi.</td></tr>
+                <tr><td colspan="9" style="text-align:center;padding:36px;color:var(--muted)">Belum ada transaksi.</td></tr>
             @endforelse
             </tbody>
         </table>
@@ -78,7 +82,7 @@
 @push('modals')
 <x-modal id="modal-penjualan" judul="Catat Penjualan" lead="Pilih produk dan jumlah. Total dihitung dari harga satuan." ukuran="narrow">
     <form method="POST" action="{{ route('penjualan.store') }}" id="form-penjualan">
-        @csrf <input type="hidden" name="_modal" value="modal-penjualan">
+        @csrf <input type="hidden" name="_modal" value="modal-penjualan"><input type="hidden" name="idempotency_key" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
         @php $user = auth()->user(); @endphp
         <div class="form-grid">
             <div class="f @error('id_produk') invalid @enderror"><label for="p-produk">Produk</label>
@@ -88,10 +92,25 @@
             <div class="f"><label for="p-cabang">Cabang</label>
                 <select id="p-cabang" name="id_cabang" required @if (! $user->isOwner()) style="pointer-events:none" @endif>@foreach ($cabangList as $c)<option value="{{ $c->id_cabang }}" @selected(old('id_cabang', $idCabang) == $c->id_cabang)>{{ $c->nama_cabang }}</option>@endforeach</select></div>
             <div class="f"><label for="p-kanal">Kanal penjualan</label><select id="p-kanal" name="kanal_penjualan" required>@foreach ($kanal as $k => $l)<option value="{{ $k }}" @selected(old('kanal_penjualan') === $k)>{{ $l }}</option>@endforeach</select></div>
+            <div class="f"><label for="p-pelanggan">Pelanggan (opsional)</label><select id="p-pelanggan" name="id_pelanggan"><option value="">Pelanggan umum</option>@foreach ($pelangganList as $pel)<option value="{{ $pel->id_pelanggan }}" @selected(old('id_pelanggan') == $pel->id_pelanggan)>{{ $pel->nama_pelanggan }} ({{ $pel->tipe_pembeli }})</option>@endforeach</select></div>
+            <div class="f @error('kode_promo') invalid @enderror"><label for="p-promo">Kode promo (opsional)</label><input id="p-promo" name="kode_promo" value="{{ old('kode_promo') }}" placeholder="Mis. KIDS10">@error('kode_promo')<div class="err">{{ $message }}</div>@enderror</div>
+            <div class="f @error('diskon_persen') invalid @enderror"><label for="p-diskon">Diskon khusus (%)</label><input id="p-diskon" type="number" min="0" max="100" step="0.5" name="diskon_persen" value="{{ old('diskon_persen') }}" placeholder="0">@error('diskon_persen')<div class="err">{{ $message }}</div>@enderror</div>
+            <div class="f @error('pin_otorisasi') invalid @enderror"><label for="p-pin">PIN otorisasi (jika diskon khusus)</label><input id="p-pin" type="password" name="pin_otorisasi" placeholder="PIN Supervisor/Owner">@error('pin_otorisasi')<div class="err">{{ $message }}</div>@enderror</div>
             <div class="f"><label for="harga-satuan">Harga per barang</label><input id="harga-satuan" readonly tabindex="-1"><div class="help">Harga dikunci dari master produk.</div></div>
             <div class="f"><label for="total-harga">Total</label><input id="total-harga" readonly tabindex="-1"></div>
         </div>
         <div class="modal-actions"><button type="button" class="btn btn-lg" data-close>Batal</button><button type="submit" class="btn-save">Simpan</button></div>
+    </form>
+</x-modal>
+
+<x-modal id="modal-retur" judul="Ajukan Retur / Void" lead="Transaksi tidak dapat dihapus langsung. Pengajuan akan diverifikasi Supervisor/Owner." ukuran="narrow">
+    <form method="POST" action="#">
+        @csrf <input type="hidden" name="_modal" value="modal-retur">
+        <div class="form-grid">
+            <div class="f"><label for="r-jenis">Jenis</label><select id="r-jenis" name="jenis" required><option value="Retur">Retur (Tukar/Kembali)</option><option value="Void">Void (Pembatalan)</option></select></div>
+            <div class="f"><label for="r-alasan">Alasan</label><input id="r-alasan" name="alasan" required placeholder="Mis. Salah input ukuran"></div>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-lg" data-close>Batal</button><button type="submit" class="btn-save">Kirim Pengajuan</button></div>
     </form>
 </x-modal>
 @endpush

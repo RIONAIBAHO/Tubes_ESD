@@ -9,7 +9,10 @@ class PembelianStok extends Model
 {
     protected $table = 'pembelian_stok';
     protected $primaryKey = 'id_pembelian';
-    protected $fillable = ['id_supplier', 'id_cabang', 'tgl_pembelian', 'total_bayar', 'bukti_transfer'];
+    protected $fillable = [
+        'id_supplier', 'id_cabang', 'tgl_pembelian', 'total_bayar',
+        'bukti_transfer', 'status_approval', 'verified_by', 'approved_by',
+    ];
 
     protected function casts(): array
     {
